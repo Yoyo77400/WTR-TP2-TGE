@@ -7,12 +7,16 @@ import type { AppServer } from "./types.js";
 
 const PORT = 4000;
 const CLIENT_ORIGIN = "http://localhost:3000";
+const PING_INTERVAL_MS = 5000;
+const PING_TIMEOUT_MS = 5000;
 
 const app = express();
 const httpServer = createServer(app);
 const io: AppServer = new Server(httpServer, {
   cors: { origin: CLIENT_ORIGIN },
   transports: ["websocket"],
+  pingInterval: PING_INTERVAL_MS,
+  pingTimeout: PING_TIMEOUT_MS,
 });
 
 app.get("/health", (_request, response) => {

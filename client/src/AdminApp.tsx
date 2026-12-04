@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import PollResultsList from './PollResultsList.tsx'
 import { adminSocket } from './socket.ts'
-import type { Poll } from './types.ts'
+import type { Poll, PollResults, PollState } from './types.ts'
 
 const MAX_CHOICES = 4
 const EMPTY_CHOICES: string[] = Array.from({ length: MAX_CHOICES }, () => '')
@@ -12,7 +13,7 @@ function AdminApp() {
   const [isConnected, setIsConnected] = useState(adminSocket.connected)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [rooms, setRooms] = useState<readonly string[]>([])
-  const [polls, setPolls] = useState<Poll[]>([])
+  const [polls, setPolls] = useState<PollState[]>([])
   const [room, setRoom] = useState('')
   const [question, setQuestion] = useState('')
   const [choices, setChoices] = useState(EMPTY_CHOICES)
@@ -28,12 +29,18 @@ function AdminApp() {
       setRooms(roomList)
       setRoom(roomList[0] ?? '')
     }
+    const handlePollResults = ({ pollId, results }: { pollId: Poll['id']; results: PollResults }) => {
+      setPolls((currentPolls) =>
+        currentPolls.map((state) => (state.poll.id === pollId ? { ...state, results } : state)),
+      )
+    }
 
     adminSocket.on('connect', handleConnect)
     adminSocket.on('connect_error', handleConnectError)
     adminSocket.on('disconnect', handleDisconnect)
     adminSocket.on('room:list', handleRoomList)
     adminSocket.on('poll:list', setPolls)
+    adminSocket.on('poll:results', handlePollResults)
 
     return () => {
       adminSocket.off('connect', handleConnect)
@@ -41,6 +48,7 @@ function AdminApp() {
       adminSocket.off('disconnect', handleDisconnect)
       adminSocket.off('room:list', handleRoomList)
       adminSocket.off('poll:list', setPolls)
+      adminSocket.off('poll:results', handlePollResults)
     }
   }, [])
 
@@ -61,7 +69,7 @@ function AdminApp() {
         setFeedback({ kind: 'error', text: response.reason })
         return
       }
-      setPolls((currentPolls) => [...currentPolls, response.poll])
+      setPolls((currentPolls) => [...currentPolls, { poll: response.poll, results: response.results }])
       setQuestion('')
       setChoices(EMPTY_CHOICES)
       setFeedback({ kind: 'success', text: `Sondage ouvert dans ${response.poll.room}` })
@@ -74,7 +82,11 @@ function AdminApp() {
         setFeedback({ kind: 'error', text: response.reason })
         return
       }
-      setPolls((currentPolls) => currentPolls.map((poll) => (poll.id === pollId ? response.poll : poll)))
+      setPolls((currentPolls) =>
+        currentPolls.map((state) =>
+          state.poll.id === pollId ? { poll: response.poll, results: response.results } : state,
+        ),
+      )
       setFeedback({ kind: 'success', text: `Sondage clos dans ${response.poll.room}` })
     })
   }
@@ -125,16 +137,17 @@ function AdminApp() {
 
           <h2>Sondages</h2>
           <ul>
-            {polls.map((poll) => (
-              <li key={poll.id}>
-                {poll.room} — {poll.question} ({poll.choices.join(', ')}) —{' '}
-                {poll.open ? (
-                  <button type="button" onClick={() => handleClosePoll(poll.id)}>
+            {polls.map((state) => (
+              <li key={state.poll.id}>
+                {state.poll.room} — {state.poll.question} —{' '}
+                {state.poll.open ? (
+                  <button type="button" onClick={() => handleClosePoll(state.poll.id)}>
                     Clore
                   </button>
                 ) : (
                   'clos'
                 )}
+                <PollResultsList state={state} />
               </li>
             ))}
           </ul>

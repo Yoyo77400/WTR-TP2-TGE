@@ -8,5 +8,7 @@ const ADMIN_NAMESPACE = '/admin'
 
 const SOCKET_OPTIONS = { autoConnect: false, transports: ['websocket'] }
 
+export const SESSION_ID = crypto.randomUUID()
+
 export const participantSocket: AppSocket = io(SERVER_URL, SOCKET_OPTIONS)
 export const adminSocket: AppSocket = io(`${SERVER_URL}${ADMIN_NAMESPACE}`, SOCKET_OPTIONS)

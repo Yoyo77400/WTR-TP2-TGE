@@ -1,7 +1,6 @@
-import { ROOMS, polls } from "./state.js";
+import { ADMIN_NAMESPACE, ROOMS, findOpenPoll, polls, toPollState } from "./state.js";
 import type { AppServer, Poll } from "./types.js";
 
-const ADMIN_NAMESPACE = "/admin";
 const MIN_CHOICES = 2;
 const MAX_CHOICES = 4;
 
@@ -22,7 +21,7 @@ export function registerAdminNamespace(io: AppServer): void {
 
   adminNamespace.on("connection", (socket) => {
     socket.emit("room:list", ROOMS);
-    socket.emit("poll:list", polls);
+    socket.emit("poll:list", polls.map(toPollState));
 
     socket.on("poll:open", (draft, ack) => {
       const question = draft.question.trim();
@@ -44,7 +43,7 @@ export function registerAdminNamespace(io: AppServer): void {
         ack({ ok: false, reason: "Les choix doivent être différents" });
         return;
       }
-      if (polls.some((poll) => poll.room === draft.room && poll.open)) {
+      if (findOpenPoll(draft.room) !== undefined) {
         ack({ ok: false, reason: "Un sondage est déjà ouvert dans cette salle" });
         return;
       }
@@ -52,7 +51,10 @@ export function registerAdminNamespace(io: AppServer): void {
       const poll: Poll = { id: nextPollId, room: draft.room, question, choices, open: true };
       nextPollId += 1;
       polls.push(poll);
-      ack({ ok: true, poll });
+
+      const state = toPollState(poll);
+      io.to(poll.room).emit("poll:opened", state);
+      ack({ ok: true, ...state });
     });
 
     socket.on("poll:close", ({ pollId }, ack) => {
@@ -68,7 +70,10 @@ export function registerAdminNamespace(io: AppServer): void {
       }
 
       poll.open = false;
-      ack({ ok: true, poll });
+
+      const state = toPollState(poll);
+      io.to(poll.room).emit("poll:closed", state);
+      ack({ ok: true, ...state });
     });
   });
 }
