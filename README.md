@@ -3,7 +3,7 @@
 Outil de sondages en direct pour un salon de conférences : plusieurs salles, un animateur, des participants.
 Tout le temps réel passe par socket.io.
 
-Dépôt Git : <LIEN_DU_DEPOT>
+Dépôt Git : https://github.com/Yoyo77400/WTR-TP2-TGE.git
 
 ## Lancement
 
